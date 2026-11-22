@@ -28,7 +28,7 @@ public class OrderPlacedListener {
     public record OrderPlaced(String order_id, List<Item> products) {}
 
     @KafkaListener(topics = "order_placed", groupId = "inventory")
-    void listener(String payload, Acknowledgment ack) {
+    void listen(String payload, Acknowledgment ack) {
         OrderPlaced orderPlaced;
         try {
             orderPlaced = jsonMapper.readValue(payload, OrderPlaced.class);

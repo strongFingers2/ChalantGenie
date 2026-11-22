@@ -14,3 +14,22 @@ CREATE TABLE IF NOT EXISTS outbox (
     reserved BOOLEAN NOT NULL,
     sent_marker TIMESTAMP
     );
+CREATE TABLE IF NOT EXISTS orders (
+    order_id VARCHAR(64) not NULL PRIMARY KEY,
+    status VARCHAR(50) CHECK (status in ('RESERVED', 'PLACED', 'OUT_OF_STOCK')) not NULL DEFAULT ('PLACED'),
+    time_created TIMESTAMP NOT NULL
+);
+CREATE TABLE IF NOT EXISTS order_items (
+    order_id VARCHAR(64) not NULL,
+    product_id VARCHAR(64) not NULL,
+    qty INT not NULL CHECK (qty > 0),
+    status VARCHAR(64) CHECK (status IN ('PENDING', 'RESERVED', 'OUT_OF_STOCK')) DEFAULT 'PENDING' not NULL,
+    PRIMARY KEY (order_id, product_id),
+    FOREIGN KEY (order_id) REFERENCES orders(order_id)
+);
+CREATE TABLE IF NOT EXISTS outbox_order (
+    sequence_id BIGSERIAL PRIMARY KEY,
+    payload JSONB NOT NULL,
+    sent_marker TIMESTAMP,
+    order_id VARCHAR(64) not null
+)
