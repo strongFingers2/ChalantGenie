@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS outbox (
 CREATE TABLE IF NOT EXISTS orders (
     order_id VARCHAR(64) not NULL PRIMARY KEY,
     status VARCHAR(50) CHECK (status in ('RESERVED', 'PLACED', 'OUT_OF_STOCK')) not NULL DEFAULT ('PLACED'),
-    time_created TIMESTAMP NOT NULL
+    time_created TIMESTAMP NOT NULL DEFAULT now();
 );
 CREATE TABLE IF NOT EXISTS order_items (
     order_id VARCHAR(64) not NULL,
