@@ -4,6 +4,7 @@ import com.sarthak.chalantGenie.listener.OrderPlacedListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.HashSet;
 import java.util.List;
@@ -12,8 +13,10 @@ import java.util.Set;
 @Service
 public class OrderService {
     private final JdbcTemplate jdbcTemplate;
-    public OrderService(JdbcTemplate jdbcTemplate) {
+    private final JsonMapper jsonMapper;
+    public OrderService(JdbcTemplate jdbcTemplate, JsonMapper jsonMapper) {
         this.jdbcTemplate = jdbcTemplate;
+        this.jsonMapper = jsonMapper;
     }
     public record Item(String product_id, int qty) {}
     public record OrderPlaced(String order_id, List<Item> products) {}
@@ -52,13 +55,22 @@ public class OrderService {
                 return;
             }
             for (Item item : orderPlaced.products()) {
-                String command2 = "INSERT INTO order_items (order_id, product_id, qty) ON CONFLICT (order_id, product_id) DO NOTHING";
+                String command2 = "INSERT INTO order_items (order_id, product_id, qty) VALUES (?, ?, ?) ON CONFLICT (order_id, product_id) DO NOTHING";
                 int d2 = jdbcTemplate.update(command2, orderPlaced.order_id(), item.product_id(), item.qty());
-
+                if (d2 == 0) {
+                    System.out.println("It already exists");
+                }
             }
-        }
+                String payload = jsonMapper.writeValueAsString(orderPlaced);
+                String command3 = "INSERT INTO outbox_order (order_id, payload) VALUES (?, CAST(? AS JSONB)) ON CONFLICT (order_id) DO nothing";
+                int d3 = jdbcTemplate.update(command3, orderPlaced.order_id(), payload);
+                if (d3 == 0) {
+                    System.out.println("It already exists");
+                }
+            }
         else {
-            System.out.println(validate(orderPlaced) == null);
+            System.out.println(validate(orderPlaced));
+            throw new IllegalStateException();
         }
     }
 }
