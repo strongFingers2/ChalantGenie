@@ -1,7 +1,10 @@
 package com.sarthak.chalantGenie.order;
 
 import com.sarthak.chalantGenie.listener.OrderPlacedListener;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -14,12 +17,14 @@ import java.util.Set;
 public class OrderService {
     private final JdbcTemplate jdbcTemplate;
     private final JsonMapper jsonMapper;
+    private static final Logger logger = LoggerFactory.getLogger(OrderService.class);
     public OrderService(JdbcTemplate jdbcTemplate, JsonMapper jsonMapper) {
         this.jdbcTemplate = jdbcTemplate;
         this.jsonMapper = jsonMapper;
     }
     public record Item(String product_id, int qty) {}
     public record OrderPlaced(String order_id, List<Item> products) {}
+    public record ItemEvent(String evenType, String orderId, String productId) {}
     private String validate(OrderPlaced order) {
         if (order == null) {
             return "payload was JSON null";
@@ -71,6 +76,34 @@ public class OrderService {
         else {
             System.out.println(validate(orderPlaced));
             throw new IllegalStateException();
+        }
+    }
+
+    @Transactional
+    public void make_changes(String orderId, String productId, String eventType) {
+        String codedEvent = (("ItemReserved").equals(eventType) ? "RESERVED" : "OUT_OF_STOCK");
+
+        int change = jdbcTemplate.update("UPDATE order_items set status = ? WHERE order_id = ?" +
+                " AND product_id = ? AND status = 'PENDING'", codedEvent, orderId, productId);
+        Integer count = jdbcTemplate.queryForObject("SELECT count(*) FROM order_items WHERE " +
+                "status = 'PENDING' AND order_id = ?", Integer.class, orderId);
+        if (change == 0) {
+            return ;
+        }
+        if (count > 0) {
+            return;
+        }
+        count = jdbcTemplate.queryForObject("SELECT count(*) FROM order_items WHERE " +
+                "status = 'OUT_OF_STOCK' AND order_id = ?", Integer.class, orderId);
+        if (count > 0) {
+            logger.info("Not able to reserve to all items due to shortage of stock.");
+            int cc = jdbcTemplate.update("UPDATE orders SET status = 'OUT_OF_STOCK' WHERE order_id = ? AND status = 'PLACED'", orderId);
+            return;
+        }
+        if (count == 0) {
+            logger.info("Reserved all items in the list.");
+            int cc = jdbcTemplate.update("UPDATE orders SET status = 'RESERVED' WHERE order_id = ? AND status = 'PLACED'", orderId);
+            return;
         }
     }
 }

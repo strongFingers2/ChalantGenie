@@ -23,7 +23,7 @@ public class OutboxPublisher {
     }
 
     record OutboxRow(long id, String order_id, String product_id, boolean reserved) {}
-    record ItemEvent(String eventType, String order_id, String product_id) {}
+    record ItemEvent(String eventType, String orderId, String productId) {}
 
     @Scheduled(fixedDelay = 1000)
     public void publish_pending() {
@@ -34,8 +34,8 @@ public class OutboxPublisher {
 
         for (OutboxRow row : batch) {
             try {
-                String eventType = row.reserved() ? "ItemReserved":"ItemNotReserved";
-                String topic = row.reserved() ? "item_reserved":"item_not_reserved";
+                String eventType = row.reserved() ? "ItemReserved" : "ItemNotReserved";
+                String topic = row.reserved() ? "item_reserved" : "item_not_reserved";
                 String json = mapper.writeValueAsString(
                         new ItemEvent(eventType, row.order_id(), row.product_id()));
                 kafka.send(topic, row.order_id(), json).get(10, TimeUnit.SECONDS);
