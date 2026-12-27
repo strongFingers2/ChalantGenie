@@ -32,7 +32,7 @@ public class OrderOutboxPublisher {
             try {
                 String topic = "order_placed";
                 kafka.send(topic, row.orderId(), row.payload()).get(10, TimeUnit.SECONDS);
-                jdbc.update("UPDATE order_outbox SET sent_marker = now() where sequence_id = ?", row.sequenceId());
+                jdbc.update("UPDATE outbox_order SET sent_marker = now() where sequence_id = ?", row.sequenceId());
             }
             catch (InterruptedException e) {
                 Thread.currentThread().interrupt();

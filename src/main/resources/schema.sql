@@ -1,8 +1,6 @@
 CREATE TABLE IF NOT EXISTS processed_orders (
-    order_id VARCHAR(64),
-    product_id VARCHAR(64) NOT NULL,
-    PRIMARY KEY (order_id, product_id)
-    );
+    order_id VARCHAR(64) PRIMARY KEY );
+
 CREATE TABLE IF NOT EXISTS inventory (
     product_id VARCHAR(64) PRIMARY KEY,
     stock INT NOT NULL CHECK (stock >= 0)

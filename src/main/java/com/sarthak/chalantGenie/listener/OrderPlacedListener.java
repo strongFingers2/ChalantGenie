@@ -11,6 +11,8 @@ import com.sarthak.chalantGenie.inventory.InventoryService;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import com.sarthak.chalantGenie.order.OrderService.OrderPlaced;
+import com.sarthak.chalantGenie.order.OrderService.Item;
 
 @Component
 public class OrderPlacedListener {
@@ -24,11 +26,9 @@ public class OrderPlacedListener {
         this.inventoryService = inventoryService;
     }
 
-    public record Item(String product_id, int qty) {}
-    public record OrderPlaced(String order_id, List<Item> products) {}
-
     @KafkaListener(topics = "order_placed", groupId = "inventory")
     void listen(String payload, Acknowledgment ack) {
+        logger.info("Received: {}", payload);
         OrderPlaced orderPlaced;
         try {
             orderPlaced = jsonMapper.readValue(payload, OrderPlaced.class);
@@ -48,12 +48,7 @@ public class OrderPlacedListener {
         }
 
         // no try/catch here on purpose: if reserve() throws, no ack,
-        // Kafka redelivers, and (order_id, product_id) dedup skips finished items
-        for (Item item : orderPlaced.products()) {
-            inventoryService.reserve(orderPlaced.order_id(), item.product_id(), item.qty());
-        }
-
-        logger.info("Reserved all items for order {}", orderPlaced.order_id());
+        inventoryService.reserveOrder(orderPlaced);
         // one ack per record, after every item's transaction has committed
         ack.acknowledge();
     }

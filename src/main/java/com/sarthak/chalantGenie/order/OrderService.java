@@ -51,7 +51,7 @@ public class OrderService {
         return null;
     }
     @Transactional
-    public void createOrder(OrderPlaced orderPlaced, int qty, String status) {
+    public void createOrder(OrderPlaced orderPlaced) {
         if (validate(orderPlaced) == null) {
             String command1 = "INSERT INTO orders (order_id) VALUES (?) ON CONFLICT (order_id) DO NOTHING";
             int d1 = jdbcTemplate.update(command1, orderPlaced.order_id());
